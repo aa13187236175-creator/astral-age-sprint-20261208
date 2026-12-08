@@ -1,34 +1,52 @@
-"""Astral Age Sprint: One Minute of Star Magic — make.fun entry.
+#!/usr/bin/env python3
+"""Hand in the stills sheet of "Astral Age", a 45-second vertical pilot
+for an 80s New Age space magic fantasy series.
 
-The video (video.mp4) was made on the entrant's own machine by the
-programs in this repository: generate_video.py drew the eight scenes,
-generate_audio.py composed the ambient soundtrack, and build.sh cut them
-into a 45-second vertical video and its stills sheet (keyframes.jpg).
-
-This program is what make.fun runs: it copies keyframes.jpg to
-/output/entry.png (or $MAKEFUN_OUTPUT_DIR/entry.png) and prints that
-path. The sheet is 1004 by 886 pixels and well under the 1 MiB gate.
+The film itself lives in this repository as video.mp4: eight original
+scenes drawn pixel by pixel in generate_video.py, an ambient score
+synthesised note by note in generate_audio.py, cut together by build.sh.
+Its eight stills were sampled into keyframes.jpg with the kit's own
+ffmpeg commands, and this script's whole job is to deliver that sheet
+to the judges: copy it to ``entry.png`` inside the output folder and
+say where it landed.
 """
 
 import os
-import shutil
-from pathlib import Path
+import sys
 
-HERE = Path(__file__).resolve().parent
-SOURCE = HERE / "keyframes.jpg"
+SHEET_NAME = "keyframes.jpg"
 
 
-def main() -> None:
-    if not SOURCE.is_file():
-        raise SystemExit(f"missing stills sheet: {SOURCE}")
-    output_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-    output_dir.mkdir(parents=True, exist_ok=True)
-    target = output_dir / "entry.png"
-    shutil.copyfile(SOURCE, target)
-    if target.stat().st_size != SOURCE.stat().st_size:
-        raise SystemExit("copied sheet is incomplete")
-    print(f"wrote {target} ({target.stat().st_size} bytes)")
+def sheet_path() -> str:
+    """Absolute path of the stills sheet shipped beside this script."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(here, SHEET_NAME)
+
+
+def hand_in(folder: str) -> str:
+    """Copy the sheet to ``entry.png`` under *folder*; return its path."""
+    source = sheet_path()
+    if not os.path.isfile(source):
+        sys.exit(f"stills sheet not found: {source}")
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, "entry.png")
+    with open(source, "rb") as src, open(target, "wb") as dst:
+        while True:
+            chunk = src.read(65536)
+            if not chunk:
+                break
+            dst.write(chunk)
+    if os.path.getsize(target) != os.path.getsize(source):
+        sys.exit("the sheet did not copy completely")
+    if os.path.getsize(target) > 1048576:
+        sys.exit("the sheet is over the 1 MiB gate")
+    return target
+
+
+def run() -> None:
+    destination = hand_in(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    print(destination)
 
 
 if __name__ == "__main__":
-    main()
+    run()
